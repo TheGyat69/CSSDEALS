@@ -1,0 +1,61 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CSSDeals Monitor</title>
+<style>
+:root{--bg:#0b0d12;--c:#131722;--b:#232838;--t:#e6e8ee;--m:#8b93a7;--a:#6366f1;--g:#22c55e;--r:#ef4444;--y:#f59e0b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:14px/1.5 system-ui,sans-serif;display:flex;min-height:100vh}
+nav{width:200px;padding:20px 12px;border-right:1px solid var(--b);position:sticky;top:0;height:100vh}nav h1{font-size:15px;margin:0 8px 18px}
+nav a{display:block;padding:8px 12px;border-radius:8px;color:var(--m);text-decoration:none;margin-bottom:2px;transition:.15s}nav a:hover,nav a.on{background:var(--c);color:var(--t)}
+main{flex:1;padding:24px;min-width:0;animation:f .25s}@keyframes f{from{opacity:0;transform:translateY(4px)}}
+h2{margin:0 0 16px}h3{margin:24px 0 10px;font-size:15px}.g{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}.pg{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+.card{background:var(--c);border:1px solid var(--b);border-radius:12px;padding:14px}.s b{font-size:24px;display:block}.s span,small{color:var(--m)}
+.pc{background:var(--c);border:1px solid var(--b);border-radius:12px;overflow:hidden;transition:.15s}.pc:hover{transform:translateY(-2px);border-color:var(--a)}
+.pc img{width:100%;aspect-ratio:1;object-fit:cover;background:#0006;display:block}.pb{padding:10px;display:grid;gap:3px}.pb a{color:var(--t);text-decoration:none;font-weight:500;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.new{background:var(--a);color:#fff;font-size:11px;padding:1px 7px;border-radius:99px;justify-self:start}
+.pill{padding:2px 10px;border-radius:99px;font-size:12px;background:#fff1}.Running,.sent,.ok{color:var(--g)}.Error,.error,.failed{color:var(--r)}.Paused,.pending{color:var(--y)}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--b);vertical-align:middle}th{color:var(--m);font-weight:500}td img{width:40px;height:40px;object-fit:cover;border-radius:6px}
+.t{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}input,select,button{background:var(--c);color:var(--t);border:1px solid var(--b);border-radius:8px;padding:8px 12px;font:inherit}
+button{cursor:pointer}button.p{background:var(--a);border-color:var(--a)}button:hover{filter:brightness(1.2)}.w{overflow-x:auto}.err{background:#ef44441a;border:1px solid var(--r);border-radius:10px;padding:10px;margin-bottom:14px}
+@media(max-width:700px){body{display:block}nav{width:auto;height:auto;position:static;display:flex;overflow-x:auto;border:0}nav h1{display:none}}
+</style>
+<nav><h1>🛍️ CSSDeals Monitor</h1><a href="#overview">Overview</a><a href="#new">New Listings</a><a href="#all">All Products</a><a href="#cats">Categories</a><a href="#discord">Discord</a><a href="#monitor">Monitoring</a><a href="#logs">Logs</a></nav>
+<main id="v"></main>
+<script>
+const $=s=>document.querySelector(s),h=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let tok=localStorage.getItem('t')||'',CUR='',S={q:'',sort:'new',cat:''};
+async function api(p,b){for(;;){const r=await fetch('/api/'+p,{method:b?'POST':'GET',headers:{'X-Admin-Token':tok,'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined});
+if(r.status===401){tok=prompt('Admin token (printed in the server console / DATA_DIR/admin_token)')||'';localStorage.setItem('t',tok);continue}
+const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);return j}}
+const fmt=t=>t?new Date(+t).toLocaleString():'—',money=p=>p==null?'—':CUR+p.toFixed(2),st=s=>`<span class="${h(s)}">${h(s||'—')}</span>`;
+const card=p=>`<div class="pc"><img loading="lazy" referrerpolicy="no-referrer" src="${h(p.image)}" alt=""><div class="pb">${p.is_new?'<span class="new">NEW</span>':''}<a href="${h(p.url)}" target="_blank" rel="noopener">${h(p.title)}</a><small>${h(p.category||'')} · ${h(p.platform)}</small><b>${money(p.price)}</b><small>${fmt(p.first_seen)}</small></div></div>`;
+const logT=l=>`<div class="w"><table><tr><th>Time</th><th>Level</th><th>Message</th></tr>${l.map(x=>`<tr><td>${fmt(x.ts)}</td><td>${st(x.level)}</td><td>${h(x.msg)}</td></tr>`).join('')}</table></div>`;
+async function cats(){return(await api('categories')).map(c=>`<option value="${c.id}" ${S.cat==c.id?'selected':''}>${h(c.name)}</option>`).join('')}
+const V={
+async overview(){const o=await api('overview');CUR=o.cur;const s=(n,l)=>`<div class="card s"><b>${n}</b><span>${l}</span></div>`;
+return`<h2>Overview</h2>${o.lastError?`<div class="err">⚠️ Last scan failed: ${h(o.lastError)}</div>`:''}${o.baseline?'':'<div class="card">Creating baseline of existing products… no notifications will be sent for them.</div><br>'}
+<div class="g">${s(o.total,'Total products')}${s(o.today,'New today')}${s(o.week,'New this week')}${s(o.categories,'Categories monitored')}${s(o.scansOk,'Successful scans')}${s(o.sent,'Discord notifications sent')}</div>
+<h3>Status</h3><div class="card">${st(o.status)}${o.scanning?' · scanning now…':''} &nbsp; Last success: ${fmt(o.lastSuccess)} &nbsp; Next scan: ${fmt(o.nextScan)}</div>
+<h3>Recently discovered</h3>${o.recent.length?`<div class="g pg">${o.recent.map(card).join('')}</div>`:'<small>No new products since the baseline yet.</small>'}<h3>Recent activity</h3>${logT(o.logs)}`},
+async list(newOnly){const q=new URLSearchParams({new:newOnly?1:0,q:S.q,sort:S.sort,category:S.cat,limit:60}),d=await api('products?'+q),o=await api('overview');CUR=o.cur;
+const bar=`<div class="t"><input id="q" placeholder="Search name…" value="${h(S.q)}" onchange="S.q=this.value;go()"><select onchange="S.sort=this.value;go()">${[['new','Newest first'],['old','Oldest first'],['pa','Price ↑'],['pd','Price ↓']].map(([k,l])=>`<option value="${k}" ${S.sort==k?'selected':''}>${l}</option>`).join('')}</select>
+<select onchange="S.cat=this.value;go()"><option value="">All categories</option>${await cats()}</select>${newOnly?'<button onclick="api(\'products/seen\',{}).then(go)">Mark all seen</button>':''}</div>`;
+if(newOnly)return`<h2>New Listings <small>(${d.total})</small></h2>${bar}<div class="g pg">${d.items.map(card).join('')||'<small>Nothing yet — new products appear here after the baseline scan.</small>'}</div>`;
+return`<h2>All Products <small>(${d.total})</small></h2>${bar}<div class="w"><table><tr><th></th><th>Product</th><th>Category</th><th>Price</th><th>Source</th><th>First discovered</th><th>Discord</th><th></th></tr>${d.items.map(p=>`<tr><td><img referrerpolicy="no-referrer" src="${h(p.image)}" alt=""></td><td><a style="color:inherit" href="${h(p.url)}" target="_blank" rel="noopener">${h(p.title)}</a></td><td>${h(p.category)}</td><td>${money(p.price)}</td><td>${h(p.platform)}</td><td>${fmt(p.first_seen)}</td><td>${st(p.notif||(p.baseline?'baseline':'none'))}</td><td><button onclick="notify('${p.id}')">Send</button></td></tr>`).join('')}</table></div>`},
+new:()=>V.list(1),all:()=>V.list(0),
+async cats(){const c=await api('categories');return`<h2>Categories</h2><div class="w"><table><tr><th>Name</th><th>ID</th><th>Products</th><th>Monitored</th></tr>${c.map(x=>`<tr><td>${x.parent_id?'↳ ':'<b>'}${h(x.name)}</td><td>${x.id}</td><td>${x.products}</td><td><input type="checkbox" ${x.enabled?'checked':''} onchange="api('categories/${x.id}',{enabled:this.checked})"></td></tr>`).join('')}</table></div><small>Disabled categories are still stored, but produce no Discord notifications.</small>`},
+async discord(){const s=await api('settings'),n=await api('notifications');return`<h2>Discord</h2><div class="card"><div class="t"><input id="wh" style="flex:1;min-width:260px" placeholder="${s.webhookConfigured?h(s.webhookMasked)+' (saved — paste to replace)':'https://discord.com/api/webhooks/…'}" autocomplete="off">
+<button class="p" onclick="saveHook()">Save</button><button onclick="testHook()">Test webhook</button>${s.webhookConfigured?'<button onclick="api(\'settings\',{clearWebhook:true}).then(go)">Remove</button>':''}</div>
+<label><input type="checkbox" ${s.notify?'checked':''} onchange="api('settings',{notify:this.checked})"> Notifications enabled</label><br><small>The webhook is encrypted on the server and never sent back to the browser.</small></div>
+<h3>Notification history</h3><div class="w"><table><tr><th>Product</th><th>Status</th><th>Attempts</th><th>Sent</th><th>Error</th></tr>${n.map(x=>`<tr><td>${h(x.title)}</td><td>${st(x.status)}</td><td>${x.attempts}</td><td>${fmt(x.sent_at)}</td><td>${h(x.last_error||'')}</td></tr>`).join('')}</table></div>`},
+async monitor(){const s=await api('settings'),sc=await api('scans'),o=await api('overview');return`<h2>Monitoring</h2>${o.lastError?`<div class="err">⚠️ ${h(o.lastError)}</div>`:''}<div class="card"><div class="t">
+<label><input type="checkbox" ${s.monitoring?'checked':''} onchange="api('settings',{monitoring:this.checked}).then(go)"> Monitoring enabled</label>
+<select onchange="api('settings',{interval:+this.value}).then(go)">${[1,5,10,15,30,60,180,720,1440].map(m=>`<option value="${m}" ${s.interval==m?'selected':''}>Every ${m} min</option>`).join('')}</select>
+<button class="p" onclick="scanNow()">Scan now</button></div>Status: ${st(o.status)} · Last success: ${fmt(o.lastSuccess)} · Next: ${fmt(o.nextScan)}</div>
+<h3>Scan history</h3><div class="w"><table><tr><th>Started</th><th>Type</th><th>Status</th><th>Pages</th><th>Seen</th><th>New</th><th>Error</th></tr>${sc.map(x=>`<tr><td>${fmt(x.started)}</td><td>${x.kind}</td><td>${st(x.status)}</td><td>${x.pages}</td><td>${x.found}</td><td>${x.fresh}</td><td>${h(x.error||'')}</td></tr>`).join('')}</table></div>`},
+async logs(){return`<h2>Logs</h2>${logT(await api('logs'))}`}};
+const go=async()=>{const k=location.hash.slice(1)||'overview';document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.hash=='#'+k));
+try{$('#v').innerHTML=await (V[k]||V.overview)()}catch(e){$('#v').innerHTML='<div class="err">'+h(e.message)+'</div>'}};
+const notify=id=>api(`products/${id}/notify`,{}).then(()=>alert('Queued'),e=>alert(e.message));
+const saveHook=()=>api('settings',{webhook:$('#wh').value}).then(go,e=>alert(e.message));
+const testHook=()=>api('webhook/test',{}).then(()=>alert('Test message sent ✅'),e=>alert(e.message));
+const scanNow=()=>api('scan',{}).then(()=>setTimeout(go,800),e=>alert(e.message));
+addEventListener('hashchange',go);go();setInterval(()=>{if(['','#overview','#logs'].includes(location.hash))go()},15000);
+</script></html>
